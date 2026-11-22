@@ -1,8 +1,18 @@
-# Microsoft Sentinel & KQL Labs
+# KQL Detection & Hunting Labs
 
-Personal labs for learning detection and response with **Microsoft Sentinel**. The repo collects KQL queries, documented analytic rules (ATT&CK technique, logic and false positives), threat hunts and automation.
+Personal labs for learning detection and threat hunting with **KQL**, the query language behind **Microsoft Sentinel**. The repo collects KQL queries, documented detections (ATT&CK technique, logic and false positives), threat hunts and automation designs.
 
-> **Lab use only.** Everything here was built and tested in my own Azure lab environment. No real company data, customer logs or credentials are included.
+> **Lab use only.** Everything here was built and tested on lab and public simulated data. No real company data, customer logs or credentials are included.
+
+---
+
+## Scope and limitations
+
+- Detections are written for Microsoft Sentinel and **tested as KQL queries** in the Log Analytics demo environment and an Azure Data Explorer free cluster.
+- They are **not deployed as analytic rules** in a live Sentinel workspace, so they have not been tuned against production-like alert volume.
+- Playbooks are documented as flow diagrams (and, where noted, implemented with an open-source SOAR), not as Logic Apps in Sentinel.
+
+If I get access to a Sentinel tenant, deploying these as real rules is the next step.
 
 ---
 
@@ -12,9 +22,9 @@ Personal labs for learning detection and response with **Microsoft Sentinel**. T
 |---|---|---|
 | [`kql-basics/`](kql-basics/) | Core KQL operators with commented example queries | Planned |
 | [`kql-intermediate/`](kql-intermediate/) | Joins, `let`, parsing, time functions and investigation queries | Planned |
-| [`detections/`](detections/) | Analytic rules mapped to MITRE ATT&CK, each documented | Planned |
+| [`detections/`](detections/) | Detection queries mapped to MITRE ATT&CK, each documented | Planned |
 | [`hunting/`](hunting/) | Hypothesis-driven hunts with query, result and next step | Planned |
-| [`playbooks/`](playbooks/) | Logic Apps / SOAR playbooks and flow diagrams | Planned |
+| [`playbooks/`](playbooks/) | Response playbooks as flow diagrams (and exports, if built) | Planned |
 | [`scripts/`](scripts/) | Python alert enrichment (VirusTotal, AbuseIPDB) | Planned |
 | [`sigma/`](sigma/) | Sigma rules and their KQL conversions | Planned |
 | [`reports/`](reports/) | Sample incident reports and investigation write-ups | Planned |
@@ -23,34 +33,35 @@ Update the status column (Planned / In progress / Done) as each folder gets real
 
 ---
 
-## Detection rules
+## Detections
 
-Each rule lives in its own folder under `detections/` with the query, the logic and the tuning notes.
+Each detection lives in its own folder under `detections/` with the query, the logic and the tuning notes.
 
-| Rule | MITRE ATT&CK | Data source | Status |
-|---|---|---|---|
-| Brute-force sign-ins | T1110 Brute Force | `SigninLogs` / `SecurityEvent` | Planned |
-| Impossible travel | T1078 Valid Accounts | `SigninLogs` | Planned |
-| New administrator account | T1136 Create Account | `AuditLogs` / `SecurityEvent` | Planned |
-| Suspicious PowerShell | T1059.001 PowerShell | `SecurityEvent` / Sysmon | Planned |
-| _Fifth rule_ | _TBD_ | _TBD_ | Planned |
+| Detection | MITRE ATT&CK | Data source | Tested on | Status |
+|---|---|---|---|---|
+| Brute-force sign-ins | T1110 Brute Force | Sign-in / security logs | Lab dataset (ADX) | Planned |
+| Impossible travel | T1078 Valid Accounts | Sign-in logs | Lab dataset (ADX) | Planned |
+| New administrator account | T1136 Create Account | Audit / security logs | Lab dataset (ADX) | Planned |
+| Suspicious PowerShell | T1059.001 PowerShell | Security events / Sysmon | Lab dataset (ADX) | Planned |
+| _Fifth detection_ | _TBD_ | _TBD_ | _TBD_ | Planned |
 
-### How each rule is documented
+### How each detection is documented
 
-- **Goal:** what behaviour the rule detects and why it matters.
+- **Goal:** what behaviour it detects and why it matters.
 - **ATT&CK mapping:** tactic and technique.
 - **Query:** the KQL, with comments.
 - **Logic:** how it works and why the thresholds were chosen.
 - **False positives:** what can trigger it legitimately and how to tune it.
-- **Test:** how I generated the activity in the lab and a screenshot of the result.
+- **Test:** the dataset used and a screenshot of the result.
+- **Sentinel notes:** how it would translate to an analytic rule (frequency, threshold, entity mapping).
 
 ---
 
 ## Lab setup
 
-- **Platform:** Microsoft Azure free account, Log Analytics workspace with Microsoft Sentinel enabled.
-- **Practice data:** Log Analytics demo environment and my own lab VMs (Windows with Sysmon).
-- **Tools:** KQL, Python 3, Git.
+- **Practice environments:** Log Analytics demo environment and an Azure Data Explorer free cluster (a Microsoft account is enough).
+- **Data:** public simulated attack datasets and synthetic logs, loaded into the free cluster. Check each dataset's terms before using it.
+- **Tools:** KQL, Python 3, Git, Docker (for MISP and, optionally, an open-source SOAR).
 
 To reproduce the Python scripts:
 
@@ -68,13 +79,14 @@ API keys are read from environment variables and are never committed. See `.env.
 ## Roadmap
 
 - [ ] KQL basics and intermediate queries
-- [ ] Five analytic rules mapped to ATT&CK
+- [ ] Five documented detections mapped to ATT&CK
 - [ ] Phishing investigation write-up
-- [ ] SOAR playbook with Logic Apps
+- [ ] Response playbook (flow diagram, plus an open-source SOAR implementation if built)
 - [ ] Python alert enrichment script
 - [ ] Three documented threat hunts
 - [ ] Sigma rules with KQL conversion
 - [ ] Sample incident report
+- [ ] Deploy the detections as analytic rules in a Sentinel tenant (needs access)
 
 ---
 
