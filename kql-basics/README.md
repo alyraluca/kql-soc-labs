@@ -1,6 +1,6 @@
 # kql-basics
 
-Week 1 of the Sentinel KQL study plan: core KQL operators, practised on a small synthetic dataset and on public sample data.
+Week 1 of the KQL study plan: core KQL operators, practised on a small synthetic dataset and on public sample data.
 
 ## Operators covered
 

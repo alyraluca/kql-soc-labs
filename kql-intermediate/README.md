@@ -1,6 +1,6 @@
 # kql-intermediate
 
-Week 2 of the Sentinel KQL study plan: time bins, percentages, lists, bucketing, `let` variables and `mv-expand`, practised on Microsoft's public `StormEvents` sample data.
+Week 2 of the KQL study plan: time bins, percentages, lists, bucketing, `let` variables and `mv-expand`, practised on Microsoft's public `StormEvents` sample data.
 
 ## Operators and functions covered
 
