@@ -1,0 +1,326 @@
+// ============================================================
+// KQL basics: week 1
+// Operators: where, project, extend, summarize, count, top, sort
+// Lab use only. All data in this file is synthetic.
+// Sources: Microsoft Learn KQL tutorials (linked in README.md)
+// ============================================================
+
+
+// ------------------------------------------------------------
+// PART 1: Setup on the Azure Data Explorer free cluster
+// Run ONCE. These are management commands, not queries.
+// ------------------------------------------------------------
+
+.create table SecurityLogs (
+    TimeGenerated: datetime,
+    User: string,
+    IPAddress: string,
+    EventType: string,
+    Severity: string,
+    FailedAttempts: int
+)
+
+.set-or-append SecurityLogs <|
+datatable (
+    TimeGenerated: datetime,
+    User: string,
+    IPAddress: string,
+    EventType: string,
+    Severity: string,
+    FailedAttempts: int
+)
+[
+    datetime(2026-11-28 09:00:00), "admin", "192.168.1.10", "Login",       "High",     5,
+    datetime(2026-11-28 09:05:00), "maria", "192.168.1.20", "Login",       "Low",      0,
+    datetime(2026-11-28 09:10:00), "admin", "10.0.0.15",    "FailedLogin", "High",     8,
+    datetime(2026-11-28 09:15:00), "pedro", "192.168.1.30", "Malware",     "Critical", 0,
+    datetime(2026-11-28 09:20:00), "maria", "10.0.0.20",    "FailedLogin", "Medium",   3,
+    datetime(2026-11-28 09:25:00), "admin", "10.0.0.15",    "FailedLogin", "High",     10,
+    datetime(2026-11-28 09:30:00), "juan",  "192.168.1.40", "Login",       "Low",      0,
+    datetime(2026-11-28 09:35:00), "pedro", "10.0.0.30",    "Malware",     "Critical", 0
+]
+
+
+// ------------------------------------------------------------
+// PART 2: Orientation on the Log Analytics demo environment
+// These tables exist in the demo, not in your free cluster.
+// ------------------------------------------------------------
+
+// Inspect the columns of a table
+AppRequests
+| getschema
+
+// Filter by request name
+AppRequests
+| where Name in ("GET Home/Index")
+
+// Response time trend, rendered as a chart
+AppRequests
+| where TimeGenerated > ago(12h)
+| summarize avgRequestDuration = avg(DurationMs) by bin(TimeGenerated, 10m), _ResourceId
+| render timechart
+
+// Pipeline example: filter, project, aggregate, sort
+SecurityEvent
+| top 10 by TimeGenerated
+| project Computer, TimeGenerated, EventDetails = Activity, EventCode = substring(Activity, 0, 4)
+
+// Count performance counter samples per object
+Perf
+| where TimeGenerated > ago(1h)
+| summarize count() by ObjectName
+
+// Average counter value per computer
+Perf
+| where TimeGenerated > ago(1h)
+| summarize avg(CounterValue) by Computer
+
+// Hourly average of one counter on one machine over 7 days
+Perf
+| where TimeGenerated > ago(7d)
+| where Computer == "DC01.na.contosohotels.com"
+| where CounterName == "Available MBytes"
+| summarize avg(CounterValue) by bin(TimeGenerated, 1h)
+
+
+// ------------------------------------------------------------
+// PART 3: Sample data on Azure Data Explorer (StormEvents)
+// Available in the ADX sample database. Good for practising
+// where, project, sort, top, extend, summarize and count.
+// ------------------------------------------------------------
+
+// Take 5 rows and keep three columns
+StormEvents
+| take 5
+| project State, EventType, DamageProperty
+
+// Filter by two conditions and sort by damage
+StormEvents
+| where State == "TEXAS" and EventType == "Flood"
+| sort by DamageProperty desc
+| project StartTime, EndTime, State, EventType, DamageProperty
+
+// Filter by date range
+StormEvents
+| where StartTime between (datetime(2007-08-01 00:00:00) .. datetime(2007-08-30 23:59:59))
+| project State, EventType, StartTime, EndTime
+| sort by StartTime asc
+
+// Top 5 most damaging Texas floods
+StormEvents
+| where State == "TEXAS" and EventType == "Flood"
+| top 5 by DamageProperty desc
+| project StartTime, EndTime, State, EventType, DamageProperty
+
+// Add a calculated column: storm duration
+StormEvents
+| where State == "TEXAS" and EventType == "Flood"
+| top 5 by DamageProperty desc
+| extend Duration = EndTime - StartTime
+| project StartTime, EndTime, Duration, DamageProperty
+
+// Count storms per state
+StormEvents
+| summarize TotalStorms = count() by State
+
+// Same result as a bar chart
+StormEvents
+| summarize TotalStorms = count() by State
+| render barchart
+
+// Count storms with crop damage per state, keep the top 5
+StormEvents
+| summarize StormsWithCropDamage = countif(DamageCrops > 0) by State
+| top 5 by StormsWithCropDamage
+
+// Min, max and average crop damage by event type
+StormEvents
+| where DamageCrops > 0
+| summarize
+    MaxCropDamage = max(DamageCrops),
+    MinCropDamage = min(DamageCrops),
+    AvgCropDamage = avg(DamageCrops)
+    by EventType
+| sort by AvgCropDamage desc
+
+
+// ------------------------------------------------------------
+// PART 4: Exercises on SecurityLogs
+// ------------------------------------------------------------
+
+// ---- where ----
+
+// Ex 1: all events for user admin
+SecurityLogs
+| where User == "admin"
+
+// Ex 2: all Critical events
+SecurityLogs
+| where Severity == "Critical"
+
+// Ex 3: events with more than 5 failed attempts
+SecurityLogs
+| where FailedAttempts > 5
+
+// Ex 4: FailedLogin events with High severity
+SecurityLogs
+| where EventType == "FailedLogin" and Severity == "High"
+
+// ---- project ----
+
+// Ex 1: only User and IPAddress
+SecurityLogs
+| project User, IPAddress
+
+// Ex 2: User, EventType and Severity
+SecurityLogs
+| project User, EventType, Severity
+
+// Ex 3: IPAddress, FailedAttempts and TimeGenerated for FailedLogin events
+SecurityLogs
+| where EventType == "FailedLogin"
+| project IPAddress, FailedAttempts, TimeGenerated
+
+// Ex 4: User and FailedAttempts where FailedAttempts > 5
+SecurityLogs
+| where FailedAttempts > 5
+| project User, FailedAttempts
+
+// Critical events with User, IPAddress and Severity
+SecurityLogs
+| where Severity == "Critical"
+| project User, IPAddress, Severity
+
+// ---- extend ----
+
+// Ex 1: RiskScore = FailedAttempts * 10
+SecurityLogs
+| extend RiskScore = FailedAttempts * 10
+
+// Ex 2: Status = "Suspicious" if FailedAttempts > 5, otherwise "Normal"
+SecurityLogs
+| extend Status = iff(FailedAttempts > 5, "Suspicious", "Normal")
+
+// Ex 3: Alert = "Yes" if Severity is Critical, otherwise "No"
+SecurityLogs
+| extend Alert = iff(Severity == "Critical", "Yes", "No")
+
+// Ex 4: combine where, extend and project
+SecurityLogs
+| where EventType == "FailedLogin"
+| extend RiskScore = FailedAttempts * 10
+| project User, IPAddress, RiskScore
+
+// ---- summarize ----
+
+// Ex 1: number of events per user
+SecurityLogs
+| summarize TotalEvents = count() by User
+
+// Total failed attempts per user
+SecurityLogs
+| summarize TotalFailed = sum(FailedAttempts) by User
+
+// Average failed attempts per user
+SecurityLogs
+| summarize AverageAttempts = avg(FailedAttempts) by User
+
+// Ex 2: number of events per EventType
+SecurityLogs
+| summarize TotalEventType = count() by EventType
+
+// Ex 3: sum of FailedAttempts per user (named column)
+SecurityLogs
+| summarize TotalFailedAttempts = sum(FailedAttempts) by User
+
+// Ex 4: average FailedAttempts per user (named column)
+SecurityLogs
+| summarize AvgFailedAttempts = avg(FailedAttempts) by User
+
+// Ex 5 (SOC challenge): users with more than 5 accumulated failed attempts
+SecurityLogs
+| summarize TotalFailedAttempts = sum(FailedAttempts) by User
+| where TotalFailedAttempts > 5
+
+// ---- count ----
+
+// Ex: total number of records
+SecurityLogs
+| count
+
+// FailedLogin events only
+SecurityLogs
+| where EventType == "FailedLogin"
+| count
+
+// Malware events only
+SecurityLogs
+| where EventType == "Malware"
+| count
+
+// High severity events
+SecurityLogs
+| where Severity == "High"
+| count
+
+// Events with more than 5 failed attempts
+SecurityLogs
+| where FailedAttempts > 5
+| count
+
+// SOC challenge: FailedLogin events for user admin
+SecurityLogs
+| where EventType == "FailedLogin" and User == "admin"
+| count
+
+// ---- top ----
+
+// Ex 1: 3 records with the most FailedAttempts
+SecurityLogs
+| top 3 by FailedAttempts desc
+
+// Ex 2: 2 records with the fewest FailedAttempts
+SecurityLogs
+| top 2 by FailedAttempts asc
+
+// Ex 3: 4 most recent events
+SecurityLogs
+| top 4 by TimeGenerated desc
+
+// Ex 4: 2 events with the most FailedAttempts, admin only
+SecurityLogs
+| where User == "admin"
+| top 2 by FailedAttempts desc
+
+// Ex 5 (SOC challenge): 2 users with the most total failed attempts
+SecurityLogs
+| summarize TotalFailed = sum(FailedAttempts) by User
+| top 2 by TotalFailed desc
+
+// ---- sort ----
+
+// Ex 1: all records by FailedAttempts, highest first
+SecurityLogs
+| sort by FailedAttempts desc
+
+// Ex 2: all records by TimeGenerated, oldest first
+SecurityLogs
+| sort by TimeGenerated asc
+
+// Sort by severity, then by failed attempts
+SecurityLogs
+| sort by Severity asc, FailedAttempts desc
+
+// Ex 3: alphabetical by user
+SecurityLogs
+| sort by User asc
+
+// Ex 4: Critical, High, Low, Medium (alphabetical order of Severity)
+SecurityLogs
+| sort by Severity asc
+
+// Ex 5 (SOC challenge): FailedLogin events, most failed attempts first
+SecurityLogs
+| where EventType == "FailedLogin"
+| sort by FailedAttempts desc
+| project User, IPAddress, FailedAttempts, TimeGenerated

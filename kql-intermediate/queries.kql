@@ -1,0 +1,129 @@
+// ============================================================
+// KQL intermediate: week 2
+// Functions: bin, bin_at, countif, make_set, case, toscalar,
+// let, dynamic, mv-expand, range, render
+// Lab use only. Source: StormEvents sample table (Microsoft, public data)
+// ============================================================
+
+
+// ------------------------------------------------------------
+// 1. Group data into time bins
+// ------------------------------------------------------------
+
+// Storm events with crop damage, counted per 7-day bin
+StormEvents
+| where StartTime between (datetime(2007-01-01) .. datetime(2007-12-31))
+    and DamageCrops > 0
+| summarize EventCount = count() by bin(StartTime, 7d)
+
+// Same query as a time chart
+StormEvents
+| where StartTime between (datetime(2007-01-01) .. datetime(2007-12-31))
+    and DamageCrops > 0
+| summarize EventCount = count() by bin(StartTime, 7d)
+| render timechart
+
+// Total crop damage per 7-day bin
+StormEvents
+| where StartTime between (datetime(2007-01-01) .. datetime(2007-12-31))
+    and DamageCrops > 0
+| summarize CropDamage = sum(DamageCrops) by bin(StartTime, 7d)
+| render timechart
+
+
+// ------------------------------------------------------------
+// 2. Percentages
+// ------------------------------------------------------------
+
+// Share of storms with crop damage, per state
+StormEvents
+| summarize
+    TotalStormsInState = count(),
+    StormsWithCropDamage = countif(DamageCrops > 0)
+    by State
+| extend PercentWithCropDamage =
+    round((todouble(StormsWithCropDamage) / TotalStormsInState * 100), 2)
+| sort by StormsWithCropDamage
+
+// Share of each event type out of all storms
+// toscalar turns the total into a single value that can be reused
+let TotalStorms = toscalar(StormEvents | summarize count());
+StormEvents
+| summarize EventCount = count() by EventType
+| project EventType, EventCount, Percentage = todouble(EventCount) / TotalStorms * 100.0
+
+
+// ------------------------------------------------------------
+// 3. Collect values into a list
+// ------------------------------------------------------------
+
+// Which event types caused deaths in each state
+StormEvents
+| where DeathsDirect > 0 or DeathsIndirect > 0
+| summarize StormTypesWithDeaths = make_set(EventType) by State
+| project State, StormTypesWithDeaths
+| sort by array_length(StormTypesWithDeaths)
+
+
+// ------------------------------------------------------------
+// 4. Bucket data with case()
+// ------------------------------------------------------------
+
+// Classify each state by its direct injuries
+StormEvents
+| summarize InjuriesCount = sum(InjuriesDirect) by State
+| extend InjuriesBucket = case(
+    InjuriesCount > 50, "Large",
+    InjuriesCount > 10, "Medium",
+    InjuriesCount > 0, "Small",
+    "No injuries"
+)
+| sort by State asc
+
+// How many states fall into each bucket, as a pie chart
+StormEvents
+| summarize InjuriesCount = sum(InjuriesDirect) by State
+| extend InjuriesBucket = case(
+    InjuriesCount > 50, "Large",
+    InjuriesCount > 10, "Medium",
+    InjuriesCount > 0, "Small",
+    "No injuries"
+)
+| summarize InjuryBucketByState = count() by InjuriesBucket
+| render piechart
+
+
+// ------------------------------------------------------------
+// 5. Map values with let and dynamic
+// ------------------------------------------------------------
+
+// Translate source names into a public/private label
+let sourceMapping = dynamic(
+{
+    "Emergency Manager" : "Public",
+    "Utility Company" : "Private"
+});
+StormEvents
+| where Source == "Emergency Manager" or Source == "Utility Company"
+| project EventId, Source, FriendlyName = sourceMapping[Source]
+
+
+// ------------------------------------------------------------
+// 6. Advanced: fill a 7-day window per day with mv-expand
+// Each step is numbered so you can run and check it piece by piece.
+// ------------------------------------------------------------
+
+let windowStart = datetime(2007-07-01);
+let windowEnd = windowStart + 13d;
+
+StormEvents
+| where EventType in ("Tornado", "Flood", "Wildfire")
+| extend bin = bin_at(startofday(StartTime), 1d, windowStart)           // 1: day of each event
+| extend endRange = iff(bin + 7d > windowEnd, windowEnd,                // 2: last day of the 7-day span,
+                      iff(bin + 7d - 1d < windowStart, windowStart,    //    clipped to the window
+                        iff(bin + 7d - 1d < bin, bin, bin + 7d - 1d)))
+| extend range = range(bin, endRange, 1d)                              // 3: one entry per day in the span
+| mv-expand range to typeof(datetime)                                  // 4: one row per day
+| summarize min(DamageProperty), max(DamageProperty), round(avg(DamageProperty))
+    by Timestamp = bin_at(range, 1d, windowStart), EventType           // 5: daily stats
+| where Timestamp >= windowStart + 7d                                  // 6: keep the last 7 days
