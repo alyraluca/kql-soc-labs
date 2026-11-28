@@ -32,22 +32,6 @@ All data is synthetic and was written for this lab. No real logs, credentials or
 
 - [x] Operators practised on synthetic data
 - [x] Demo and sample-data queries
-- [x] Ten personal queries with comments (see below)
-
-## Personal queries
-
-Written from scratch on the `SecurityLogs` table:
-
-1. `where User == "admin"`
-2. `where FailedAttempts > 5`
-3. `where EventType == "FailedLogin" and Severity == "High"`
-4. `extend Status = iff(FailedAttempts > 5, "Suspicious", "Normal")`
-5. `extend RiskScore = FailedAttempts * 10` with `where` and `project`
-6. `summarize TotalFailed = sum(FailedAttempts) by User`
-7. `summarize TotalEvents = count() by User`
-8. `top 2 by TotalFailed desc` after a `summarize`
-9. `sort by Severity asc, FailedAttempts desc`
-10. `where EventType == "FailedLogin" and User == "admin" | count`
 
 ## References
 
