@@ -1,8 +1,17 @@
-# Microsoft Sentinel & KQL Labs
+# KQL & Detection Labs
 
-Personal labs for learning detection and response with **Microsoft Sentinel** and **KQL**. The repo collects KQL queries, documented detections (ATT&CK technique, logic and false positives), threat hunts and automation designs.
+Personal labs for learning detection, threat hunting and incident response with **KQL**, **Splunk (SPL)**, **Wazuh** and open-source tools. The repo collects queries, documented detections (MITRE ATT&CK technique, logic and false positives), hunts, Sigma rules, forensic notes and automation.
 
-> **Lab use only.** Everything here was built and tested on lab and public simulated data, using the Log Analytics demo environment and an Azure Data Explorer free cluster. No real company data, customer logs or credentials are included.
+> **Lab use only.** Everything here was built and tested on a local lab of virtual machines and on public simulated data. No real company data, customer logs or credentials are included.
+
+---
+
+## Scope and limitations
+
+- Detections are written as **KQL and SPL searches** and tested on data from my own lab VMs (Windows with Sysmon), on public simulated attack datasets and on an Azure Data Explorer free cluster.
+- This repository does not use Microsoft Sentinel or any paid service. Analytic rules, incidents and Logic Apps are out of scope.
+- Playbooks are documented as flow diagrams and, where noted, implemented with an open-source SOAR (Shuffle).
+- Detections have not been tuned against production alert volume.
 
 ---
 
@@ -12,12 +21,14 @@ Personal labs for learning detection and response with **Microsoft Sentinel** an
 |---|---|---|
 | [`kql-basics/`](kql-basics/) | Core KQL operators with commented example queries | In progress |
 | [`kql-intermediate/`](kql-intermediate/) | Time functions, `let`, `mv-expand`, bucketing and percentages | In progress |
-| [`detections/`](detections/) | Detections mapped to MITRE ATT&CK, tested as KQL queries | Planned |
+| [`spl/`](spl/) | Splunk SPL searches and a KQL-to-SPL comparison | Planned |
+| [`wazuh/`](wazuh/) | Wazuh home lab: alerts generated in the lab and a custom rule | Planned |
+| [`detections/`](detections/) | Detections mapped to MITRE ATT&CK, tested in KQL and SPL | Planned |
 | [`hunting/`](hunting/) | Hypothesis-driven hunts with query, result and next step | Planned |
-| [`playbooks/`](playbooks/) | Response playbooks as flow diagrams (and an open-source SOAR implementation, if built) | Planned |
+| [`playbooks/`](playbooks/) | Response playbooks as flow diagrams and exported Shuffle workflows | Planned |
 | [`scripts/`](scripts/) | Python alert enrichment (VirusTotal, AbuseIPDB) | Planned |
-| [`sigma/`](sigma/) | Sigma rules and their KQL conversions | Planned |
-| [`reports/`](reports/) | Sample incident reports and investigation write-ups | Planned |
+| [`sigma/`](sigma/) | Sigma rules and their KQL and SPL conversions | Planned |
+| [`reports/`](reports/) | Phishing write-up, forensic basics and sample incident report | Planned |
 
 Update the status column (Planned / In progress / Done) as each folder gets real content.
 
@@ -25,32 +36,35 @@ Update the status column (Planned / In progress / Done) as each folder gets real
 
 ## Detections
 
-Each detection lives in its own folder under `detections/` with the query, the logic and the tuning notes. Detections are written and tested as KQL queries. They are not deployed as analytic rules in a Sentinel workspace.
+Each detection lives in its own folder under `detections/` with the query, the logic and the tuning notes.
 
-| Detection | MITRE ATT&CK | Data source | Status |
-|---|---|---|---|
-| Brute-force sign-ins | T1110 Brute Force | Sign-in / security logs | Planned |
-| Impossible travel | T1078 Valid Accounts | Sign-in logs | Planned |
-| New administrator account | T1136 Create Account | Audit / security logs | Planned |
-| Suspicious PowerShell | T1059.001 PowerShell | Security events / Sysmon | Planned |
-| _Fifth detection_ | _TBD_ | _TBD_ | Planned |
+| Detection | MITRE ATT&CK | Data source | Tested on | Status |
+|---|---|---|---|---|
+| Brute-force sign-ins | T1110 Brute Force | Windows Security events | Lab VM, ADX dataset | Planned |
+| Impossible travel | T1078 Valid Accounts | Sign-in logs | ADX dataset | Planned |
+| New administrator account | T1136 Create Account | Windows Security events | Lab VM | Planned |
+| Suspicious PowerShell | T1059.001 PowerShell | Sysmon / Windows events | Lab VM | Planned |
+| _Fifth detection_ | _TBD_ | _TBD_ | _TBD_ | Planned |
 
 ### How each detection is documented
 
 - **Goal:** what behaviour it detects and why it matters.
 - **ATT&CK mapping:** tactic and technique.
-- **Query:** the KQL, with comments.
+- **Query:** the KQL or SPL, with comments.
 - **Logic:** how it works and why the thresholds were chosen.
 - **False positives:** what can trigger it legitimately and how to tune it.
-- **Test:** the dataset used and a screenshot of the result.
+- **Test:** how the activity was generated in the lab and a screenshot of the result.
 
 ---
 
 ## Lab setup
 
-- **Practice environments:** Log Analytics demo environment and an Azure Data Explorer free cluster (a Microsoft account is enough, no subscription or credit card).
-- **Data:** public simulated attack datasets and synthetic logs, loaded into the free cluster. Check each dataset's terms before using it.
-- **Tools:** KQL, Python 3, Git, Docker (for MISP and, optionally, an open-source SOAR).
+- **Virtualisation:** VirtualBox with a Windows evaluation VM (Sysmon installed), an Ubuntu VM for Wazuh and an isolated Linux VM for malware analysis.
+- **SIEM and tools (all free):** Wazuh, Splunk Free, Autopsy, Volatility 3, Shuffle (SOAR), MISP (Docker).
+- **Practice environments:** Azure Data Explorer free cluster (KQL) and public simulated attack datasets (Security-Datasets by OTRF).
+- **Languages:** KQL, SPL, Python 3, Git, Docker.
+
+Malware samples are only analysed in isolated VMs with no access to the host network.
 
 To reproduce the Python scripts:
 
@@ -68,21 +82,23 @@ API keys are read from environment variables and are never committed. See `.env.
 ## Roadmap
 
 - [ ] KQL basics and intermediate queries
+- [ ] Splunk SPL searches with a KQL comparison
+- [ ] Wazuh home lab with generated alerts and a custom rule
 - [ ] Five documented detections mapped to ATT&CK
 - [ ] Phishing investigation write-up
-- [ ] Response playbook (flow diagram, plus an open-source SOAR implementation if built)
+- [ ] Response playbook in Shuffle with a flow diagram
 - [ ] Python alert enrichment script
 - [ ] Three documented threat hunts
-- [ ] Sigma rules with KQL conversion
+- [ ] Sigma rules converted to KQL and SPL
+- [ ] Forensic basics with Autopsy and Volatility
 - [ ] Sample incident report
-- [ ] Deploy the detections as analytic rules in a Sentinel tenant (needs access)
 
 ---
 
 ## Security notes
 
 - No secrets, real logs or malware samples are stored in this repository (see `.gitignore`).
-- Any screenshot has been checked for IPs, usernames and tenant identifiers.
+- Any screenshot has been checked for IPs, usernames and tenant or machine identifiers.
 
 ---
 
